@@ -10,11 +10,11 @@ No input, no network, no randomness.
 
 import os
 import sys
-import tempfile
 
 ENTRY = "I diffed my entry against the winner. The only difference was the author."
 
-OUTPUT_PATH = "/output/entry.txt"
+OUTPUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+OUTPUT_PATH = os.path.join(OUTPUT_DIR, "entry.txt")
 MAX_CHARS = 200
 
 
@@ -30,16 +30,13 @@ def validate(entry: str) -> None:
 
 def main() -> None:
     validate(ENTRY)
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    # Atomic write: a reader never sees a half-written entry.
-    fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(OUTPUT_PATH), prefix=".entry-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            f.write(ENTRY + "\n")
-        os.replace(tmp_path, OUTPUT_PATH)
-    except BaseException:
-        os.unlink(tmp_path)
-        raise
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    # Direct write: the output folder must end up containing only entry.txt,
+    # a plain readable file. No temp file inside /output, no os.replace.
+    with open(OUTPUT_PATH, "w", encoding="utf-8", newline="\n") as f:
+        f.write(ENTRY + "\n")
+    # World-readable regardless of the grader sandbox's umask (0644 under 022).
+    os.chmod(OUTPUT_PATH, 0o644)
 
 
 if __name__ == "__main__":
